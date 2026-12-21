@@ -150,7 +150,7 @@ let pending=null,requestVersion=0;
 function setSceneEnabled(enabled){for(const id of ['play','step','reset','timescale','action','left','right'])$(id).disabled=!enabled;$('readouts').hidden=!enabled;$('sliders').parentElement?.classList.toggle('unmapped',!enabled);}
 function clearAnalysis(){if(analysis){setMode(mode);$('analysisMessage').textContent='已回到預設範例。';}}
 function cancelPending(){requestVersion++;pending?.abort();pending=null;setBusy(false);}
-function setBusy(busy){$('analyze').disabled=busy;$('analyze').textContent=busy?'AI 正在逐行分析…':'AI 分析並連動';$('cancelAnalysis').hidden=!busy;$('sourceInput').readOnly=busy;$('pasteLanguage').disabled=busy;}
+function setBusy(busy){const pages=document.querySelector?.('meta[name="pixelcode-hosting"]')?.content==='github-pages';$('analyze').disabled=busy||pages;$('analyze').textContent=pages?'AI 分析需伺服器支援':busy?'AI 正在逐行分析…':'AI 分析並連動';$('cancelAnalysis').hidden=!busy;$('sourceInput').readOnly=busy;$('pasteLanguage').disabled=busy;}
 function sourceChanged(){cancelPending();clearAnalysis();const count=$('sourceInput').value.replace(/\r\n?/g,'\n').split('\n').length;$('codeCount').textContent=`${$('sourceInput').value?count:0} / 80 行`;$('analysisMessage').textContent='尚未分析：下方目前顯示預設範例。';}
 $('sourceInput').addEventListener('input',sourceChanged);
 $('pasteLanguage').addEventListener('change',()=>{sourceChanged();language=$('pasteLanguage').value;$('language').value=language;renderLanguage();updateReadouts();});
@@ -180,3 +180,4 @@ $('analyze').addEventListener('click',async()=>{
 });
 async function checkAI(){if(document.querySelector?.('meta[name="pixelcode-hosting"]')?.content==='github-pages'){$('aiStatus').textContent='GitHub Pages · 互動原型';$('analyze').disabled=true;$('analyze').textContent='AI 分析需伺服器支援';$('analysisMessage').textContent='這裡是 GitHub Pages 靜態原型，可操作四種預設機制。AI 分析請使用伺服器版，待網站擁有者設定金鑰後啟用。';return;}try{const res=await fetch('/api/status');if(!res.ok)throw new Error();const status=await res.json();$('aiStatus').textContent=status.configured?'AI 已設定':'AI 尚待啟用';if(!status.configured)$('analysisMessage').textContent='貼碼介面已就緒。網站擁有者需設定 AI 金鑰後才能分析；預設範例仍可操作。';}catch{$('aiStatus').textContent='AI 服務連線不可用';$('analysisMessage').textContent='請使用已發布的網站開啟 AI 分析；預設範例仍可操作。';}}
 checkAI();
+
