@@ -18,6 +18,31 @@
     },
     "id:formula": {
       "hidden": true
+    },
+    "intro/0.2": {
+      "hidden": true
+    },
+    "intro/0.0": {
+      "align": "center"
+    },
+    "intro/0.1": {
+      "text": "解構每一行，看見遊戲",
+      "align": "right"
+    },
+    "id:analysisHelp": {
+      "hidden": true
+    },
+    "id:rangeNote": {
+      "hidden": true
+    },
+    "id:sourcePrivacy": {
+      "hidden": true
+    },
+    "auto:progressStorage/3": {
+      "hidden": true
+    },
+    "import/1.0.4.2": {
+      "hidden": true
     }
   },
   "blocks": {

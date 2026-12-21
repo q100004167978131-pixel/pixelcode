@@ -1,7 +1,7 @@
 {
-  "builtAt": "2026-12-21T17:47:59.050Z",
+  "builtAt": "2026-12-21T20:49:44.459Z",
   "files": {
-    "index.html": "e5db3e2825398eeb283e43fb823af28e9208f28ead49a8692b2725ca944d136c",
+    "index.html": "36e7db6bc3c2e97aae062551b820d5b8659d0a9bf1ace43e85468e8a3f2c588f",
     "app.js": "f759f62497cde125c4499e838ba11ccf2ee848c3cf278396f0eca81070eda90a",
     "rules.js": "d7d36a169eac0011b2046989dc828e8197a9784ec8c1feaaecdf18fed9914847",
     "analysis-queue.js": "b03ef3f1a25a1b910e77d1ace708d342d8b90946e3d9661f8e2a7f3e7658cc40",
@@ -10,19 +10,19 @@
     "gemini.js": "46dbca19cd341e1d817a4b65a03e68749400713364ab0a4eac4e3bdce69d6a19",
     "cloud-config.js": "236bc4bdc1fc3fa57b692d11aa5b6297b32c359285a5444592f06d2543bb0917",
     "cloud-api.js": "ea1a9243cb490460de670d6864217babd35771b3a1274e0178378337be6c02e9",
-    "editor.js": "dd215b74625a82bf30b89f18a08b74aeb15c97673d53ee695b438bebf7bb87ac",
-    "editor-model.mjs": "30fbb83b15900e0f51f7ff5d0b54733be0a1b5c65778e4fb6afd67cda3e1928b",
+    "editor.js": "9dbaeaf12be82524675c36baf2afb6b699dbcee8701495722b5667042addb157",
+    "editor-model.mjs": "8b1ad630d71ca2a5782f5ca51763e0e500df1f18aaf2ddefe3d701ef5a735390",
     "style.css": "b3301290d022fc0134d811a55f018cc2118a5063ea3f6723695bdb9a1ea77052",
     "pixel-theme.css": "faee565cd513e0a698ab46d865a0929c6da7abf81a9276572871fbd91a4155a0",
     "project-theme.css": "eac8bc3b619e8cd0e18face96b34c2f4415dc4fb5e19d4ac631feb2797491f96",
-    "editor.css": "cc6cc688bd0a5e26db551615c576e56cdaf0a292d6e55e89eb8f95ce3bd13ce6",
-    "customizations.json": "ff198566b1982cadb1b035a951a00a1a7c357c2eaa84e22547380f6300dbae7f",
+    "editor.css": "d7f2c0a94ef31f7e193c8fc3b7a44cfd3358cf0be4b29bb8cdbeeb68cf32e4c6",
+    "customizations.json": "aada65c24ccc65435eb0856e4bbf9ae42556fcb74428ffc75041578e11449c11",
     "fonts/pixel-zh-hant.woff2": "014353cc54e403d63cb64238c5b087f1ecbe62a5ee5b2a15988ddc5ba9704e97",
     "fonts/OFL.txt": "bc518cf64b8032c07690f33cc270c35c179255a6ac8efa7c165ebae7e8f76a63",
     "fonts/LICENSES/ark-pixel/OFL.txt": "3ab41567e68e3988ba1ef16dd2644eca95ca5648ea12e7d46e6287fc0bbe5aee",
     "fonts/LICENSES/cubic-11/OFL.txt": "2b6e5938e5cffa0b9e183bd05f8c363e174e7ebed1a0556e2855fd1707fa2188",
     "fonts/LICENSES/galmuri/LICENSE.txt": "86a3ee9495f942f0243f18c103da9faca27adb88142613edb8bb852e56c892c1",
-    "README.md": "4743bce74a1aadb0f625e0e1ad85db62f191f6fddcfb6d4759589bac894a44d9",
+    "README.md": "d84b9b9612a170dd215d588d05dc60e8500418724f2c6af225efee721c46279f",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }

@@ -1,5 +1,6 @@
 export const emptyConfig=()=>({version:1,texts:{},blocks:{},orders:{}});
 export const BLOCK_IDS=['header','intro','mechanisms','import','history','results','workspace','code','scene','videos','bottom','concept','application','footer'];
+export const isEditableBlockId=id=>typeof id==='string'&&(BLOCK_IDS.includes(id)||/^auto:[A-Za-z0-9_-]{1,100}$/.test(id));
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const color=v=>v==='transparent'||/^#[0-9a-f]{6}$/i.test(v);
 export function validateConfig(input){
@@ -14,14 +15,14 @@ export function validateConfig(input){
   if(value.hidden!==undefined){if(typeof value.hidden!=='boolean')throw new Error('顯示設定不正確。');v.hidden=value.hidden;}out.texts[key]=v;
  }
  for(const [key,value]of Object.entries(input.blocks)){
-  if(!BLOCK_IDS.includes(key)||!object(value))throw new Error('區塊設定不正確。');const v={};
+  if(!isEditableBlockId(key)||!object(value))throw new Error('區塊設定不正確。');const v={};
   if(value.width!==undefined){if(!['auto','full','half'].includes(value.width))throw new Error('區塊寬度不正確。');v.width=value.width;}
   if(value.gap!==undefined){if(!Number.isFinite(value.gap)||value.gap<0||value.gap>100)throw new Error('間距須介於 0 與 100。');v.gap=value.gap;}
   if(value.padding!==undefined){if(!Number.isFinite(value.padding)||value.padding<0||value.padding>64)throw new Error('內距須介於 0 與 64。');v.padding=value.padding;}
   if(value.hidden!==undefined){if(typeof value.hidden!=='boolean')throw new Error('顯示設定不正確。');v.hidden=value.hidden;}out.blocks[key]=v;
  }
  const parents={main:['intro','mechanisms','import','history','results','workspace','videos','bottom','footer'],workspace:['code','scene'],bottom:['concept','application']};
- for(const [key,list]of Object.entries(input.orders)){if(!Object.hasOwn(parents,key)||!Array.isArray(list)||new Set(list).size!==list.length||list.some(id=>!parents[key].includes(id)))throw new Error('區塊順序不正確。');out.orders[key]=list.slice();}
+ for(const [key,list]of Object.entries(input.orders)){const fixed=Object.hasOwn(parents,key);if((!fixed&&!/^auto:parent-[A-Za-z0-9_-]{1,93}$/.test(key))||!Array.isArray(list)||list.length>100||new Set(list).size!==list.length||list.some(id=>!isEditableBlockId(id)||(fixed&&!parents[key].includes(id)&&!id.startsWith('auto:'))))throw new Error('區塊順序不正確。');out.orders[key]=list.slice();}
  return out;
 }
 export class EditHistory{
