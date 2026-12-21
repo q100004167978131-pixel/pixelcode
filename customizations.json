@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "texts": {
+    "footer/1": {
+      "hidden": true
+    },
+    "header/1": {
+      "hidden": true
+    },
+    "header/0.2": {
+      "hidden": true
+    },
+    "id:aiStatus": {
+      "hidden": true
+    },
+    "application/3": {
+      "hidden": true
+    },
+    "id:formula": {
+      "hidden": true
+    }
+  },
+  "blocks": {
+    "footer": {
+      "hidden": true
+    },
+    "concept": {
+      "width": "full"
+    },
+    "application": {
+      "width": "full"
+    },
+    "scene": {
+      "width": "auto"
+    },
+    "code": {
+      "width": "auto"
+    }
+  },
+  "orders": {
+    "main": [
+      "intro",
+      "import",
+      "results",
+      "videos",
+      "mechanisms",
+      "workspace",
+      "bottom",
+      "footer"
+    ],
+    "bottom": [
+      "concept",
+      "application"
+    ]
+  }
+}

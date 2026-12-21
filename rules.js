@@ -1,6 +1,7 @@
 /* Local, deterministic teaching rules. No code execution, network or storage. */
 (function(root){
  'use strict';
+ const limits=Object.freeze({lines:5000,characters:500000});
  const names={move:'移動',jump:'跳躍',shoot:'射擊',follow:'追蹤'};
  const videos={
   move:[['Hollow Knight：橫向角色移動','Hollow Knight gameplay movement'],['Celeste：平台移動','Celeste gameplay movement']],
@@ -29,7 +30,7 @@
  const declaration=c=>/^\s*(?:(?:public|private|protected|static|virtual|override|async|inline|const)\s+)*(?:void|def|class|struct|function)\b/i.test(c);
  function scan(source,language){
   if(typeof source!=='string'||!['cs','cpp','py'].includes(language))throw new Error('請選擇支援的語言。');
-  source=source.replace(/\r\n?/g,'\n');if(!source.trim())throw new Error('請先貼上程式碼。');if(source.length>12000||source.split('\n').length>80)throw new Error('每次最多 80 行、12,000 字元，請分段辨識。');
+  source=source.replace(/\r\n?/g,'\n');if(!source.trim())throw new Error('請先貼上程式碼。');if(source.length>limits.characters||source.split('\n').length>limits.lines)throw new Error('每次最多 5,000 行、500,000 字元；內容已保留，請分段辨識。');
   const clean=sanitize(source,language),lines=clean.split('\n'),evidence={move:[],jump:[],shoot:[],follow:[]};
   const target=/\b(?:target|player|hero|TargetActor)\b/i;
   const hasFollowAnchor=lines.some(c=>target.test(c)&&(/\b(?:MoveTowards|MoveToActor|MoveToLocation)\s*\(/i.test(c)||/\w.*-/.test(c)));
@@ -57,8 +58,8 @@
   const mechanisms=Object.keys(names).map(id=>({id,name:names[id],score:evidence[id].reduce((s,e)=>s+e.weight,0),evidence:evidence[id]})).filter(m=>m.score>=3).sort((a,b)=>b.score-a.score);
   return {source,clean,language,mechanisms,evidence};
  }
- function explain(report,id){return report.source.split('\n').map((original,i)=>{
-  const c=report.clean.split('\n')[i].trim(),hit=(report.evidence[id]||[]).find(e=>e.line===i+1);
+ function explain(report,id){const cleanLines=report.clean.split('\n'),hits=new Map();for(const item of report.evidence[id]||[])if(!hits.has(item.line))hits.set(item.line,item);return report.source.split('\n').map((original,i)=>{
+  const c=cleanLines[i].trim(),hit=hits.get(i+1);
   let title='未套用專用解說',explanation='這行不符合目前的預設規則，無法可靠判斷其完整用途。請對照變數定義、函式實作與引擎文件。',visual='此行沒有可確認的像素對應。',focus='none';
   if(hit){title=hit.label;explanation=hit.text;focus=hit.focus;visual=`對照「${names[id]}」的預設機制提示；不代表這行已被執行或還原。`;}
   else if(!original.trim()){title='空白行';explanation='分隔程式區塊，沒有可執行的內容。';}
@@ -72,6 +73,6 @@
   else if(/(?:^|[^=!<>])=(?!=)|\+=|-=/.test(c)){title='宣告／資料更新';explanation='這裡包含指派或更新資料的語法。未符合專用規則，因此不會把變數名稱當成確定的遊戲行為。';}
   return {line:i+1,title,explanation,visual,focus};
  });}
- function links(ids){return [...new Set(ids)].flatMap(id=>(videos[id]||[]).map(([title,query])=>({mode:id,title,query,url:'https://www.youtube.com/results?search_query='+encodeURIComponent(query)})));}
- root.PixelRules=Object.freeze({scan,explain,links,names});
+ function links(ids){return [...new Set(ids)].flatMap(id=>(videos[id]||[]).flatMap(([title,query])=>[{mode:id,title,query,platform:'YouTube',url:'https://www.youtube.com/results?search_query='+encodeURIComponent(query)},{mode:id,title,query,platform:'bilibili',url:'https://search.bilibili.com/all?keyword='+encodeURIComponent(query)}]));}
+ root.PixelRules=Object.freeze({scan,explain,links,names,limits});
 })(globalThis);

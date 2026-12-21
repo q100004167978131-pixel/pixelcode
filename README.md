@@ -1,28 +1,15 @@
 # PixelCode 像素程式實驗室
 
-網站：https://q100004167978131-pixel.github.io/pixelcode/
+網站：[PixelCode](https://q100004167978131-pixel.github.io/pixelcode/)
 
-## 免金鑰版本
+以程式碼、逐行說明與互動像素演示，理解 2D 遊戲的移動、跳躍、射擊和追蹤。支援 C# / Unity、C++ / Unreal 與 Python / Pygame；附上 YouTube 與 bilibili 的相似玩法搜尋連結。
 
-貼上 C# / Unity、C++ / Unreal 或 Python / Pygame 程式碼，以瀏覽器內的規則尋找移動、跳躍、射擊與追蹤的線索。顯示命中行、預設逐行解說與 YouTube 實機搜尋連結；多種機制可以切換，沒有足夠線索時會顯示無法辨識。
+線上版可直接使用瀏覽器規則模式，無需金鑰。規則提供預設解說，不等於 AI 語意分析，也不會執行原碼。像素動畫是教學示意，不是編譯執行結果；影片搜尋不代表商業遊戲使用了這段原碼。
 
-不需 API 金鑰、不呼叫模型、不執行或上傳貼碼，也不存入 localStorage／資料庫。YouTube 連結只包含內建遊戲關鍵字，不包含原碼；點開後由 YouTube 顯示搜尋結果。
+「我的解讀歷程」可保存多份程式、解說、分類、行號、閱讀位置與進度。點選歷程或分類即可還原，不會重新呼叫 AI；可搜尋名稱與分類，並依語言篩選。可備份及還原單份進度。資料只保存在各訪客自己的瀏覽器及網站網址下，不上傳公開儲存庫；共用同一瀏覽器設定檔會共用紀錄，沒有跨裝置同步。
 
-規則只涵蓋部分常見寫法，可能誤判、漏判，無法替代編譯器或完整程式分析。註解與字串會從判斷中排除。每次最多 80 行、12,000 字元。每行解說是預設文字，未命中的行會明確標示不確定。
+Ollama、Gemini 和 ChatGPT 分析需要本機版的 Node 伺服器。GitHub Pages 僅託管此靜態前端，不包含 AI 後端、API 金鑰、登入憑證、本機模型或任何訪客原碼。若已安裝並啟動本機版本，可由網站入口開啟 http://127.0.0.1:4173/ 。本機與線上網址的瀏覽器紀錄各自獨立，需要時可使用進度備份移轉。
 
-像素場景是額外的教學示意，使用預設參數，不代表還原原碼執行結果。影片連結是相似玩法搜尋，不代表任何商業遊戲使用了貼上的原碼。
+視覺編輯器可修改目前瀏覽器的版面草稿，不會讓其他訪客看到這些修改，也不會自動變更公開網站。
 
-## 建置
-
-需要 Node.js 24，不需安裝依賴。
-
-```
-node scripts/build.mjs
-node scripts/preview.mjs
-```
-
-本機預覽：http://127.0.0.1:4173 。public/ 是前端來源，public/rules.js 是純本機辨識器。scripts/build-pages.mjs 輸出靜態檔到 ../pixelcode-pages/，可直接發布至 GitHub Pages；它會為腳本與樣式產生版本網址，更新後避免讀到舊快取。
-
-既有 Sites 以 Worker 內嵌相同前端檔案提供網站。原 /api/analyze 已停用（HTTP 410），不會產生模型用量。
-
-字體：Fusion Pixel Font（繁體中文 12px proportional），依 SIL OFL 1.1 授權。來源與字體授權見 fonts/OFL.txt 與 fonts/LICENSES/（前端來源位於 public/fonts/）。
+網站採原創的 PROJECT／菁英計畫風格，沒有使用 Riot 美術素材。字體授權見 `fonts/OFL.txt` 與 `fonts/LICENSES/`。
