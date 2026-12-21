@@ -6,6 +6,7 @@ const modes = {
  shoot:{name:'發射子彈',file:'Shooting',scene:'TARGET RANGE / 射擊測試',hint:'按空白鍵或「射擊」；也可開啟自動發射觀察冷卻',params:[['bulletSpeed','子彈速度',220,600,380,10,'px/s'],['cooldown','發射間隔',0.12,0.8,0.35,0.01,'s']],concept:'子彈，也有自己的生命週期',description:'一次射擊包含冷卻判斷、生成、逐幀移動，以及命中或離開畫面後的回收。間隔越短，同時存在的子彈通常越多。',formula:'可發射 = 按下射擊 且 冷卻 ≤ 0',application:'橫向射擊、彈幕與遠距離武器都會用到這些步驟。原型使用簡單矩形命中判定，正式遊戲可加入物件池、不同彈道與傷害系統。'},
  follow:{name:'敵人追蹤',file:'Chase',scene:'SEEKER / 追蹤測試',hint:'點選場景移動黃色目標；敵人會追蹤到停止半徑',params:[['followSpeed','追蹤速度',30,160,80,5,'px/s'],['stopRadius','停止半徑',16,100,40,2,'px']],concept:'先知道方向，再決定走多遠',description:'用目標位置減去敵人位置，得到方向與距離。將方向正規化後乘上移動距離，並限制步長，避免敵人在目標附近來回抖動。',formula:'步長 = min(速度 × Δt, 距離 − 停止半徑)',application:'俯視角遊戲的簡單近戰敵人、寵物跟隨與自動靠近拾取，都可使用直線追蹤。有牆壁或複雜地形時，還需要尋路與避障。'}
 };
+let localReport=null;
 let analysis=null,analyzedSource='',analyzedLanguage='cs';
 let mode='move',language='cs',selected=0,params={},rows=[],running=true,timescale=1,autoShoot=true,manualDir=0,sim={},keys=new Set(),last=0,accumulator=0;
 const canvas=$('scene'),ctx=canvas.getContext('2d');
@@ -70,7 +71,7 @@ function selectLine(i){selected=i;document.querySelectorAll('.code-line').forEac
 function reset(){sim={x:mode==='jump'?220:110,y:260,vx:0,vy:0,dir:1,grounded:true,t:0,timer:0,bullets:[],hits:0,particles:[],target:{x:475,y:180},flash:0};accumulator=0;manualDir=0;keys.clear();updateReadouts();}
 function setMode(next){analysis=null;$('analysisResult').hidden=true;setSceneEnabled(true);mode=next;selected=0;params=Object.fromEntries(modes[mode].params.map(p=>[p[0],p[4]]));reset();document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.setAttribute('aria-pressed',String(b.dataset.mode===mode));});$('sceneName').textContent=modes[mode].scene;$('sceneHint').textContent=modes[mode].hint;$('conceptTitle').textContent=modes[mode].concept;$('conceptText').textContent=modes[mode].description;$('formula').textContent=modes[mode].formula;$('application').textContent=modes[mode].application;
  $('sliders').innerHTML=modes[mode].params.map(([key,label,min,max,val,step,unit])=>`<div class="slider-row"><label for="param-${key}">${label}</label><input id="param-${key}" data-param="${key}" type="range" min="${min}" max="${max}" value="${val}" step="${step}"><output for="param-${key}" id="value-${key}">${val} ${unit}</output></div>`).join('')+(mode==='shoot'?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:14px 0"><input id="autoShoot" type="checkbox" checked> 自動發射</label>':'');
- $('left').hidden=$('right').hidden=mode!=='move';$('action').hidden=mode==='move';$('action').textContent=mode==='jump'?'跳躍':mode==='shoot'?'射擊':'移動目標';autoShoot=true;renderLanguage();}
+ $('left').hidden=$('right').hidden=mode!=='move';$('action').hidden=mode==='move';$('action').textContent=mode==='jump'?'跳躍':mode==='shoot'?'射擊':'移動目標';autoShoot=true;renderLanguage();renderVideoLinks([mode]);}
 function renderLanguage(){const ext={cs:'cs',cpp:'cpp',py:'py'};$('filename').textContent=modes[mode].file+'.'+ext[language];$('context').textContent=language==='cs'?'Unity 核心片段 · 需置於 MonoBehaviour；1 單位對應演示 1 px':language==='cpp'?'Unreal Actor 核心片段 · X/Z 平面；數值為引擎單位，場景為像素示意；需補齊成員與輔助函式':'Pygame 邏輯片段 · dt 為秒；跨幀狀態需置於類別或宣告 global';renderCode();}
 function jump(){if(mode==='jump'&&sim.grounded){sim.vy=-params.jumpForce;sim.grounded=false;}}
 function shoot(){if(mode==='shoot'&&sim.timer<=0){sim.bullets.push({x:sim.x+24,y:sim.y-25,speed:params.bulletSpeed});sim.timer=params.cooldown;sim.flash=.09;}}
@@ -88,7 +89,7 @@ function line(x,y,x2,y2,color,dashed=false){ctx.strokeStyle=color;ctx.lineWidth=
 function text(s,x,y,color='#c7d4cc',align='left'){ctx.fillStyle=color;ctx.font='12px Fusion Pixel, monospace';ctx.textAlign=align;ctx.fillText(s,x,y);}
 function arrow(x,y,dx,dy,color){line(x,y,x+dx,y+dy,color);const a=Math.atan2(dy,dx);line(x+dx,y+dy,x+dx-7*Math.cos(a-.5),y+dy-7*Math.sin(a-.5),color);line(x+dx,y+dy,x+dx-7*Math.cos(a+.5),y+dy-7*Math.sin(a+.5),color);}
 function sprite(x,y,color='#bae588',enemy=false){x=Math.round(x)-12;y=Math.round(y)-36;rect(x+4,y,16,4,color);rect(x,y+4,24,16,color);rect(x+4,y+20,16,10,color);rect(x+2,y+30,7,6,color);rect(x+15,y+30,7,6,color);rect(x+5,y+9,4,5,'#162532');rect(x+16,y+9,4,5,'#162532');rect(x+6,y+20,12,4,enemy?'#644738':'#5e934e');}
-function draw(){if(analysis?.mechanism==='none'){ctx.clearRect(0,0,640,340);rect(0,0,640,340,'#122431');text('NO PIXEL MAPPING',320,158,'#c5d9d0','center');text('此程式目前提供逐行解說，無對應像素演示',320,190,'#93a9ae','center');return;}const focus=rows[selected]?.focus;ctx.clearRect(0,0,640,340);rect(0,0,640,340,'#122431');for(let x=0;x<640;x+=32)line(x,0,x,340,'#1a303b');for(let y=20;y<340;y+=32)line(0,y,640,y,'#1a303b');
+function draw(){if(analysis?.mechanism==='none'){ctx.clearRect(0,0,640,340);rect(0,0,640,340,'#122431');text('NO PIXEL MAPPING',320,158,'#c5d9d0','center');text('規則線索不足：請查看逐行預設說明',320,190,'#93a9ae','center');return;}const focus=rows[selected]?.focus;ctx.clearRect(0,0,640,340);rect(0,0,640,340,'#122431');for(let x=0;x<640;x+=32)line(x,0,x,340,'#1a303b');for(let y=20;y<340;y+=32)line(0,y,640,y,'#1a303b');
  if(mode!=='follow'){
  rect(0,260,640,5,'#62845b');rect(0,265,640,75,'#263e3c');for(let x=0;x<640;x+=32){rect(x,265,30,14,'#304941');rect(x+7,288,5,4,'#3c5546');}for(let x=0;x<640;x+=80){line(x,265,x,270,'#7e9a7f');text(String(x),x+3,287,'#6f8985');}
  // Distant pixel vegetation and blocks.
@@ -146,38 +147,41 @@ function unrealRows(sourceRows){
   return result;
  });
 }
-let pending=null,requestVersion=0;
 function setSceneEnabled(enabled){for(const id of ['play','step','reset','timescale','action','left','right'])$(id).disabled=!enabled;$('readouts').hidden=!enabled;$('sliders').parentElement?.classList.toggle('unmapped',!enabled);}
 function clearAnalysis(){if(analysis){setMode(mode);$('analysisMessage').textContent='已回到預設範例。';}}
-function cancelPending(){requestVersion++;pending?.abort();pending=null;setBusy(false);}
-function setBusy(busy){const pages=document.querySelector?.('meta[name="pixelcode-hosting"]')?.content==='github-pages';$('analyze').disabled=busy||pages;$('analyze').textContent=pages?'AI 分析需伺服器支援':busy?'AI 正在逐行分析…':'AI 分析並連動';$('cancelAnalysis').hidden=!busy;$('sourceInput').readOnly=busy;$('pasteLanguage').disabled=busy;}
-function sourceChanged(){cancelPending();clearAnalysis();const count=$('sourceInput').value.replace(/\r\n?/g,'\n').split('\n').length;$('codeCount').textContent=`${$('sourceInput').value?count:0} / 80 行`;$('analysisMessage').textContent='尚未分析：下方目前顯示預設範例。';}
+function sourceChanged(){localReport=null;clearAnalysis();const value=$('sourceInput').value;const count=value.replace(/\r\n?/g,'\n').split('\n').length;$('codeCount').textContent=(value?count:0)+' / 80 行';$('analysisMessage').textContent='尚未辨識：下方目前顯示預設範例。';}
 $('sourceInput').addEventListener('input',sourceChanged);
 $('pasteLanguage').addEventListener('change',()=>{sourceChanged();language=$('pasteLanguage').value;$('language').value=language;renderLanguage();updateReadouts();});
-$('fillSample').addEventListener('click',()=>{cancelPending();clearAnalysis();$('sourceInput').value=makeRows().map(r=>r.code).join('\n');$('pasteLanguage').value=language;sourceChanged();});
-$('backToExamples').addEventListener('click',()=>{cancelPending();clearAnalysis();});
-$('cancelAnalysis').addEventListener('click',()=>{cancelPending();$('analysisMessage').textContent='已取消等待。已送出的 AI 請求可能仍會產生用量。';});
-document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{cancelPending();$('analysisMessage').textContent='目前顯示預設範例；貼上的程式仍保留在輸入區。';}));
-$('language').addEventListener('change',cancelPending);
+$('fillSample').addEventListener('click',()=>{localReport=null;clearAnalysis();$('sourceInput').value=makeRows().map(r=>r.code).join('\n');$('pasteLanguage').value=language;sourceChanged();});
+$('backToExamples').addEventListener('click',()=>{localReport=null;clearAnalysis();});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{localReport=null;$('analysisMessage').textContent='目前顯示預設範例；貼上的程式仍保留在輸入區。';}));
 function applyAnalysis(result,source,lang){
  const supported=result.mechanism!=='none';setMode(supported?result.mechanism:'move');analysis=result;analyzedSource=source;analyzedLanguage=lang;language=lang;$('language').value=lang;$('pasteLanguage').value=lang;
  for(const p of result.parameters){params[p.key]=p.value;const range=$('param-'+p.key);if(range){range.value=String(p.value);const spec=modes[mode].params.find(a=>a[0]===p.key);$('value-'+p.key).textContent=`${p.value} ${spec[6]}`;}}
- selected=0;renderCode();$('filename').textContent='你的程式.'+{cs:'cs',cpp:'cpp',py:'py'}[lang];$('context').textContent='AI 逐行解說 · 原始程式碼保持不變';$('analysisResult').hidden=false;$('resultLabel').textContent=supported?`AI 分析 · ${modes[mode].name}`:'AI 分析 · 僅提供解說';$('resultSummary').textContent=result.summary;$('mappingNote').textContent=result.mappingNote;$('parameterNotes').replaceChildren();for(const p of result.parameters){const li=document.createElement('li');li.textContent=`${p.key} = ${p.value}：${p.reason}`;$('parameterNotes').append(li);}
- $('simulationNote').textContent='像素動畫是機制示意，並非編譯或直接執行你的程式碼。調整參數不會改寫原始程式。';$('application').textContent=result.application;
- if(!supported){running=false;playState();setSceneEnabled(false);$('sceneHint').textContent='這段程式無法映射到目前四種動畫，請點選左側各行閱讀解說。';$('sceneName').textContent='TEXT ANALYSIS / 逐行解說';$('conceptTitle').textContent='這段程式目前沒有像素對應';$('conceptText').textContent=result.mappingNote;$('formula').textContent='你仍可逐行閱讀 AI 解說。';document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false');});}
+ selected=0;renderCode();$('filename').textContent='你的程式.'+{cs:'cs',cpp:'cpp',py:'py'}[lang];$('context').textContent='本機規則 · 預設逐行解說 · 原碼不會執行或改寫';$('analysisResult').hidden=false;$('resultLabel').textContent=supported?`規則辨識 · ${modes[mode].name}`:'規則辨識 · 線索不足';$('resultSummary').textContent=result.summary;$('mappingNote').textContent=result.mappingNote;$('parameterNotes').replaceChildren();for(const p of result.parameters){const li=document.createElement('li');li.textContent=`${p.key} = ${p.value}：${p.reason}`;$('parameterNotes').append(li);}
+ $('simulationNote').textContent='這是預設機制示意，使用教學預設數值；不解析原碼參數、不編譯或執行原碼。調整滑桿不會改寫貼碼。';$('application').textContent=result.application;
+ if(!supported){running=false;playState();setSceneEnabled(false);$('sceneHint').textContent='這段程式無法映射到目前四種動畫，請點選左側各行閱讀解說。';$('sceneName').textContent='TEXT ANALYSIS / 逐行解說';$('conceptTitle').textContent='目前沒有足夠機制線索';$('conceptText').textContent=result.mappingNote;$('formula').textContent='你仍可逐行閱讀預設語法說明。';document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false');});}
  else{running=true;playState();reset();}
- $('analysisMessage').textContent='分析完成。選取下方任一程式行，即可查看解說與場景提示。';draw();
+ $('analysisMessage').textContent='本機辨識完成。點選程式行閱讀預設解說，或往下查看 YouTube 搜尋連結。';draw();
 }
-$('analyze').addEventListener('click',async()=>{
- if(document.querySelector?.('meta[name="pixelcode-hosting"]')?.content==='github-pages'){return;}
- const source=$('sourceInput').value.replace(/\r\n?/g,'\n'),lang=$('pasteLanguage').value;
- if(!source.trim()){$('analysisMessage').textContent='請先貼上程式碼。';$('sourceInput').focus();return;}
- if(source.length>12000||source.split('\n').length>80){$('analysisMessage').textContent='每次最多 80 行、12,000 字元，請分段分析。';return;}
- cancelPending();const version=requestVersion,controller=new AbortController();pending=controller;setBusy(true);$('analysisMessage').textContent='分析中，通常需要數十秒。請稍候；不要重複送出。';const timeout=setTimeout(()=>controller.abort(),100000);
- try{const res=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:source,language:lang}),signal:controller.signal});const payload=await res.json();if(version!==requestVersion)return;if(!res.ok)throw new Error(payload.error||'AI 分析失敗，請重試。');applyAnalysis(payload.analysis,source,lang);}
- catch(error){if(version===requestVersion)$('analysisMessage').textContent=error.name==='AbortError'?'等待逾時，請縮短程式碼再試。':error.message;}
- finally{clearTimeout(timeout);if(version===requestVersion){pending=null;setBusy(false);}}
+function renderVideoLinks(ids){
+ const area=$('videoLinks');area.replaceChildren();const links=PixelRules.links(ids);$('videoEmpty').hidden=links.length>0;
+ for(const item of links){const card=document.createElement('a');card.className='video-link';card.href=item.url;card.target='_blank';card.rel='noopener noreferrer';const label=document.createElement('span');label.className='line-badge';label.textContent=PixelRules.names[item.mode]+' · YouTube 搜尋';const title=document.createElement('strong');title.textContent=item.title;const query=document.createElement('span');query.textContent=item.query;card.append(label,title,query);area.append(card);}
+}
+function showLocalReport(report,id){
+ const chosen=report.mechanisms.find(m=>m.id===id),supported=Boolean(chosen);
+ const names=report.mechanisms.map(m=>m.name).join('、');
+ const note='本工具只比對常見 API、運算與命名線索，不能理解任意程式，也不會檢查編譯、控制流程或執行結果。';
+ const result={mechanism:supported?id:'none',summary:supported?'找到 '+names+' 線索；目前查看「'+chosen.name+'」。':'暫時無法辨識這段程式',mappingNote:note+(supported?' 預設解說與動畫僅供該機制對照，不代表已還原你的程式。':' 這不代表程式有錯；可能使用了未涵蓋的 API、自訂命名，或沒有這四種機制。'),application:supported?modes[id].application:'未取得足夠機制線索，因此暫不配對遊戲或影片。',lines:PixelRules.explain(report,supported?id:'none'),parameters:supported?modes[id].params.map(p=>({key:p[0],value:p[4],reason:'使用教學預設值；不是由原始程式提取。'})):[]};
+ applyAnalysis(result,report.source,report.language);localReport=report;if(chosen)selectLine(chosen.evidence[0].line-1);
+ const switcher=$('detectedModes');switcher.replaceChildren();for(const m of report.mechanisms){const button=document.createElement('button');button.className='button'+(m.id===id?' dark':'');button.setAttribute('aria-pressed',String(m.id===id));button.textContent=m.name+'（'+new Set(m.evidence.map(e=>e.line)).size+' 行線索）';button.addEventListener('click',()=>showLocalReport(report,m.id));switcher.append(button);}
+ const evidence=$('detectionEvidence');evidence.replaceChildren();
+ if(chosen){const heading=document.createElement('h3');heading.textContent='這次辨識的依據';evidence.append(heading);const list=document.createElement('ul');for(const item of chosen.evidence){const li=document.createElement('li');const button=document.createElement('button');button.className='text-button evidence-line';button.textContent='第 '+item.line+' 行：'+item.label;button.addEventListener('click',()=>{selectLine(item.line-1);$('code').querySelector('[data-line="'+(item.line-1)+'"]')?.scrollIntoView({block:'nearest',behavior:'smooth'});});li.append(button);list.append(li);}evidence.append(list);}
+ renderVideoLinks(report.mechanisms.map(m=>m.id));
+ if(!supported)$('analysisMessage').textContent='線索不足：已保留原碼與一般語法說明。可改貼包含實際動作呼叫的片段，或使用預設範例。';
+}
+$('analyze').addEventListener('click',()=>{
+ try{const report=PixelRules.scan($('sourceInput').value,$('pasteLanguage').value);showLocalReport(report,report.mechanisms[0]?.id||'none');}
+ catch(error){$('analysisMessage').textContent=error.message;if(!$('sourceInput').value.trim())$('sourceInput').focus();}
 });
-async function checkAI(){if(document.querySelector?.('meta[name="pixelcode-hosting"]')?.content==='github-pages'){$('aiStatus').textContent='GitHub Pages · 互動原型';$('analyze').disabled=true;$('analyze').textContent='AI 分析需伺服器支援';$('analysisMessage').textContent='這裡是 GitHub Pages 靜態原型，可操作四種預設機制。AI 分析請使用伺服器版，待網站擁有者設定金鑰後啟用。';return;}try{const res=await fetch('/api/status');if(!res.ok)throw new Error();const status=await res.json();$('aiStatus').textContent=status.configured?'AI 已設定':'AI 尚待啟用';if(!status.configured)$('analysisMessage').textContent='貼碼介面已就緒。網站擁有者需設定 AI 金鑰後才能分析；預設範例仍可操作。';}catch{$('aiStatus').textContent='AI 服務連線不可用';$('analysisMessage').textContent='請使用已發布的網站開啟 AI 分析；預設範例仍可操作。';}}
-checkAI();
-
+$('aiStatus').textContent='本機規則辨識 · 不需金鑰';$('analyze').disabled=false;$('analyze').textContent='辨識程式與找影片';$('cancelAnalysis').hidden=true;$('analysisMessage').textContent='貼上程式後按「辨識程式與找影片」。內容只在你的瀏覽器內處理。';
