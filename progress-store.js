@@ -10,12 +10,12 @@
    if(!line||line.line!==i+1||!text(line.title,120)||!text(line.explanation,1800)||!text(line.visual,500)||!focuses.includes(line.focus)||typeof line.done!=='boolean')error();
    const coverage=line.coverage||(line.done?'ai':'pending');if(!['ai','format','rule','missing','pending'].includes(coverage)||line.done!==['ai','format','rule'].includes(coverage))error();
    for(const [key,max] of [['logic',1800],['application',1600]])if(line[key]!==undefined&&!text(line[key],max))error();
-   if(line.engine!==undefined&&!['gemini','ollama','chatgpt','local'].includes(line.engine))error();
+   if(line.engine!==undefined&&!['gemini','ollama','chatgpt','openai','local'].includes(line.engine))error();
    return {line:i+1,title:line.title,explanation:line.explanation,visual:line.visual,focus:line.focus,done:line.done,coverage,...(line.logic?{logic:line.logic}:{}),...(line.application?{application:line.application}:{}),...(line.done&&['ai','rule'].includes(coverage)?{engine:line.engine||value.report?.engine||'gemini'}:{}),...(text(line.model,200)?{model:line.model}:{})};
   });
   let report=null;
   if(value.report){const r=value.report;if(!['move','jump','shoot','follow','none'].includes(r.mechanism)||!text(r.summary,2000)||!text(r.mappingNote,2000)||!text(r.application,2000)||!Array.isArray(r.sections)||r.sections.length>16||!Array.isArray(r.contextNotes)||r.contextNotes.length>9||r.contextNotes.some(n=>!text(n,700)))error();
-   if(r.engine!==undefined&&!['gemini','ollama','chatgpt','local'].includes(r.engine))error();
+   if(r.engine!==undefined&&!['gemini','ollama','chatgpt','openai','local'].includes(r.engine))error();
    report={engine:r.engine||'gemini',...(text(r.model,200)?{model:r.model}:{}),mechanism:r.mechanism,summary:r.summary,mappingNote:r.mappingNote,application:r.application,sections:r.sections.map(s=>{if(!s||!text(s.name,120)||!text(s.purpose,700)||!Number.isInteger(s.start)||!Number.isInteger(s.end)||s.start<1||s.end<s.start||s.end>total)error();return {name:s.name,start:s.start,end:s.end,purpose:s.purpose};}),contextNotes:[...r.contextNotes]};
   }
   if(!report&&lines.some(line=>line.done))error();

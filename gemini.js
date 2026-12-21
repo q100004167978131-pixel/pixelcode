@@ -1,11 +1,13 @@
 'use strict';
 let geminiRequest=null,geminiCache=null,geminiJob=null;
-const providerLabels={gemini:'Gemini',ollama:'Ollama',chatgpt:'ChatGPT'};
+const providerLabels={gemini:'Gemini',ollama:'Ollama',chatgpt:'ChatGPT',openai:'OpenAI'};
 const selectedModels={};let providerStatusVersion=0,loginPoll;
 function activeProvider(){return isAIEngine($('analysisMode').value)?$('analysisMode').value:'gemini';}
 function aiSelected(){return isAIEngine($('analysisMode').value);}
 const isLocal=['127.0.0.1','localhost'].includes(location.hostname);
-if(!isLocal){$('analysisMode').value='local';for(const option of $('analysisMode').options){if(isAIEngine(option.value)){option.disabled=true;option.textContent+='（需本機版）';}}$('hostingNotice').hidden=false;}
+function hasCloudAI(){return typeof PixelCloudClient!=='undefined'&&PixelCloudClient.available;}
+function useCloudAI(provider=activeProvider()){return hasCloudAI()&&PixelCloudClient.isCloud(provider);}
+if(!isLocal){$('analysisMode').value=hasCloudAI()?'gemini':'local';for(const option of $('analysisMode').options){if(isAIEngine(option.value)&&!useCloudAI(option.value)){option.disabled=true;option.textContent+='（需本機版）';}}$('hostingNotice').hidden=false;}else{for(const option of $('analysisMode').options||[]){if(option.value==='openai'){option.disabled=true;option.textContent+='（線上版）';}}}
 const progressStore=typeof PixelHistory!=='undefined'?PixelHistory.create():PixelProgress.create();
 let activeHistoryId=null,restoringHistory=false,historyEntries=[],historyVisible=6,historyOpening=false;
 let progressReady=Promise.resolve(),progressLoading=false,progressSaving=true,progressHasSaved=false,viewSaveTimer;
@@ -17,7 +19,7 @@ function scopeIsWhole(){return $('analysisScope').value!=='range';}
 function setGeminiBusy(busy){
  const ai=aiSelected(),whole=scopeIsWhole(),complete=matchingCache()&&completedLines()===geminiCache.total;
  $('analyze').disabled=busy||(ai&&progressLoading)||(ai&&whole&&Boolean(complete));$('cancelAnalysis').hidden=!busy;
- for(const id of ['analysisScope','aiStart','aiEnd','analysisMode','aiModel','connectChatGPT','disconnectChatGPT','addChatGPTAccount','chatgptProfile'])$(id).disabled=busy;
+ for(const id of ['analysisScope','aiStart','aiEnd','analysisMode','aiModel','connectChatGPT','disconnectChatGPT','addChatGPTAccount','chatgptProfile','visitorApiKey','applyVisitorKey','forgetVisitorKey'])$(id).disabled=busy;
  $('nextChunk').hidden=!ai||busy||!matchingCache()||Boolean(complete);$('nextChunk').disabled=busy;
  if(ai)$('analyze').textContent=whole?(complete?'整份解讀已完成':completedLines()?'接續自動解讀整份':'開始自動解讀整份'):'解讀所選範圍';else $('analyze').textContent='辨識程式與找影片';
  $('loadSavedProgress').disabled=progressLoading||!progressHasSaved;$('clearSavedProgress').disabled=progressLoading||!progressHasSaved||(!activeHistoryId&&!matchingCache()&&analysis?.engine!=='local');
@@ -34,25 +36,27 @@ function cancelGemini(){
 }
 function updateRange(){const count=Math.max(1,currentSource().split('\n').length);for(const id of ['aiStart','aiEnd'])$(id).max=String(count);let start=Number($('aiStart').value)||1;start=Math.max(1,Math.min(start,count));$('aiStart').value=String(start);$('aiEnd').value=String(Math.min(start+119,count));}
 function updateAnalysisMode(){
- if(!isLocal){$('analysisMode').value='local';$('tryGemini').hidden=true;}
- const ai=aiSelected(),provider=activeProvider(),label=providerLabels[provider],size={gemini:120,ollama:12,chatgpt:60}[provider];
+ if(!isLocal&&!hasCloudAI()){$('analysisMode').value='local';$('tryGemini').hidden=true;}
+ const ai=aiSelected(),provider=activeProvider(),label=providerLabels[provider],cloud=useCloudAI(provider),size=cloud?60:{gemini:120,ollama:12,chatgpt:60,openai:60}[provider];
  $('aiOptions').hidden=!ai;$('aiRangeControls').hidden=scopeIsWhole();$('geminiProgress').hidden=!ai;
- $('setupLink').hidden=provider!=='gemini';$('modelOptions').hidden=!ai||provider==='gemini';$('chatgptOptions').hidden=!ai||provider!=='chatgpt';
+ $('setupLink').hidden=cloud||provider!=='gemini';$('modelOptions').hidden=!ai||(provider==='gemini'&&!cloud);$('chatgptOptions').hidden=!ai||provider!=='chatgpt';
  $('analysisHelp').textContent=ai?'按一次開始，'+label+' 會每段最多 '+size+' 行自動接續解讀。切換服務保留已完成行，只補讀未完成部分；遇到服務或額度限制時停止。':'在瀏覽器比對常見 API 與命名線索，提供預設說明；不使用 AI。';
  $('rangeNote').textContent=provider==='ollama'?'本機模型每段最多 12 行，不使用雲端 API 額度。速度、品質與可處理的上下文長度取決於電腦及模型。':'每段最多 '+size+' 行，自動接續；收到額度或速率限制時保留進度並停止，本機不另設每日次數上限。';
  const destination=provider==='ollama'?'程式碼與補充說明只傳到這台電腦的 Ollama，不送到雲端模型。':provider==='chatgpt'?'每段會將完整程式碼與補充說明送至 OpenAI，使用目前連接的 ChatGPT 帳號方案額度。':'每段會將完整程式碼與補充說明送至 Google Gemini；免費方案的輸入可能用來改善產品。';
  $('sourcePrivacy').textContent=(ai?destination:'本機規則在瀏覽器處理貼碼，不送出 AI 請求。')+' 原碼與解說自動保存在同一瀏覽器，登入憑證與金鑰不包含在進度備份內。影片搜尋只使用預設遊戲關鍵字，不會帶入原碼。';
- if(!isLocal){$('analysisHelp').textContent='線上版直接使用瀏覽器規則，提供預設解說、像素示意與影片搜尋。完整 AI 解讀請使用已啟動的本機版本。';$('sourcePrivacy').textContent='貼碼與歷程保存在這個瀏覽器，不會上傳至網站伺服器。規則模式不呼叫 AI，也不執行原碼；影片搜尋只使用預設遊戲關鍵字。';}
+ if(!isLocal&&!hasCloudAI()){$('analysisHelp').textContent='線上版直接使用瀏覽器規則，提供預設解說、像素示意與影片搜尋。完整 AI 解讀請使用已啟動的本機版本。';$('sourcePrivacy').textContent='貼碼與歷程保存在這個瀏覽器，不會上傳至網站伺服器。規則模式不呼叫 AI，也不執行原碼；影片搜尋只使用預設遊戲關鍵字。';}
+ if(cloud){$('analysisHelp').textContent=label+' 使用你自己的 API 金鑰，每段最多 60 行，自動接續並保存進度；額度或服務錯誤會停止。';$('sourcePrivacy').textContent='每段會把完整程式碼與補充背景，經本站雲端後端送往 '+label+'。金鑰只用於當次轉送，不寫入歷程或後端資料庫；程式解說保存在此瀏覽器。';}
+ if(hasCloudAI())PixelCloudClient.configure($('analysisMode').value,Boolean(geminiJob));
  $('progressStorage').hidden=false;$('aiStatus').textContent=ai?label+' AI · 自動分段解讀':'本機規則 · 預設解說';setGeminiBusy(Boolean(geminiJob));paintProgress();
 }
 function showStatus(status){
  const provider=activeProvider();if(status.provider!==provider)return;
- $('geminiStatus').textContent=provider==='gemini'?(status.configured?(status.tierConfirmed?'金鑰已設定 · 已確認 Free tier':'請先確認專案 Free tier'):'等待設定 Gemini 金鑰')+' / 無本機每日次數上限，額度與速率以 Gemini 回應為準':status.message||'尚未就緒';
- if(provider==='gemini')return;
+ $('geminiStatus').textContent=useCloudAI(provider)?status.message:provider==='gemini'?(status.configured?(status.tierConfirmed?'金鑰已設定 · 已確認 Free tier':'請先確認專案 Free tier'):'等待設定 Gemini 金鑰')+' / 無本機每日次數上限，額度與速率以 Gemini 回應為準':status.message||'尚未就緒';
+ if(provider==='gemini'&&!useCloudAI(provider))return;
  const select=$('aiModel'),models=status.models||[],remember=selectedModels[provider]||select.dataset.provider===provider&&select.value||status.model;
  if(select.dataset.catalog!==JSON.stringify(models)||select.dataset.provider!==provider){select.replaceChildren();for(const model of models){const o=document.createElement('option');o.value=model.id;o.textContent=model.name;select.append(o);}if(!models.length){const o=document.createElement('option');o.value='';o.textContent='尚無可用模型';select.append(o);}select.dataset.provider=provider;select.dataset.catalog=JSON.stringify(models);}
  if(models.some(m=>m.id===remember))select.value=remember;selectedModels[provider]=select.value;
- $('modelHint').textContent=provider==='ollama'?'只列出已下載的本機模型。小模型的解讀品質可能較弱；不會自動改用雲端。':'Using ChatGPT plan · 模型清單以目前登入帳號可用選項為準。';
+ $('modelHint').textContent=useCloudAI(provider)?'使用你自己的 API 額度；不會自動切換模型或重試失敗請求。':provider==='ollama'?'只列出已下載的本機模型。小模型的解讀品質可能較弱；不會自動改用雲端。':'Using ChatGPT plan · 模型清單以目前登入帳號可用選項為準。';
  if(provider==='chatgpt'){
   const session=status.session||{},profile=$('chatgptProfile');$('chatgptAccount').textContent=session.identity?.email||session.identity?.name||session.profileLabel||'尚未連接自己的 ChatGPT 帳號';
   const profiles=status.profiles||[];if(profile.dataset.catalog!==JSON.stringify(profiles)){profile.replaceChildren();for(const p of profiles){const o=document.createElement('option');o.value=p.id;o.textContent=(p.identity?.email||p.identity?.name||p.label)+(p.sharing?' · 已授權方案額度':' · 需登入／授權');profile.append(o);}profile.dataset.catalog=JSON.stringify(profiles);}if(session.profileId)profile.value=session.profileId;
@@ -63,12 +67,12 @@ function showStatus(status){
  }
 }
 async function getGeminiStatus(signal){
- const provider=activeProvider(),response=await fetch('/api/status'+(provider==='gemini'?'':'?provider='+provider),{cache:'no-store',signal});if(!response.ok)throw new Error('無法檢查本機 AI 服務，已停止請求。');
+ const provider=activeProvider();if(useCloudAI(provider)){const status=await PixelCloudClient.status(provider,signal);showStatus(status);return status;}const response=await fetch('/api/status'+(provider==='gemini'?'':'?provider='+provider),{cache:'no-store',signal});if(!response.ok)throw new Error('無法檢查本機 AI 服務，已停止請求。');
  const status=await response.json();if(status.provider!==provider||status.remaining!==null)throw new Error('尚未連上新版 AI 服務。');showStatus(status);return status;
 }
 async function refreshGeminiStatus(){
- if(!isLocal){$('geminiStatus').textContent='AI 服務目前僅支援本機伺服器。';$('setupLink').hidden=true;return;}
- const version=++providerStatusVersion;try{await getGeminiStatus();}catch{if(version===providerStatusVersion)$('geminiStatus').textContent='尚未連上本機 AI 服務，請啟動本機伺服器。';}
+ if(!isLocal&&!useCloudAI()){$('geminiStatus').textContent='請先選擇 Gemini 或 OpenAI API。';$('setupLink').hidden=true;return;}
+ const version=++providerStatusVersion;try{await getGeminiStatus();}catch{if(version===providerStatusVersion)$('geminiStatus').textContent=useCloudAI()?'尚未連上雲端分析服務，請稍後重新檢查；已保存的進度不受影響。':'尚未連上本機 AI 服務，請啟動本機伺服器。';}
 }
 async function accountAction(action,body={}){
  if(!isLocal){$('analysisMessage').textContent='請開啟本機版本連接自己的 AI 帳號。';return;}
@@ -90,7 +94,7 @@ function ensureCache(source,context,lang){
  geminiCache={source,context,language:lang,total:source.split('\n').length,end:0,lines:source.split('\n').map((_,i)=>({line:i+1,title:'尚未 AI 解讀此行',explanation:'自動解讀會依序處理這一行；停止後可在此頁接續未完成的解讀。',visual:'尚無此行的 AI 動畫對應。',focus:'none',done:false}))};
 }
 async function requestGeminiRange(job,range,signal){
- const {source,context,lang,provider,model}=job;const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({source,language:lang,start:range.start,end:range.end,context,provider,model})});
+ const {source,context,lang,provider,model}=job;const cloudBody={source,language:lang,start:range.start,end:range.end,context,provider,model};const response=useCloudAI(provider)?await PixelCloudClient.analyze(cloudBody,signal):await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({source,language:lang,start:range.start,end:range.end,context,provider,model})});
  let result;try{result=await response.json();}catch{throw new Error('本機服務未回傳完整結果，已停止自動解讀。');}if(!response.ok)throw new Error(result.error||'AI 解讀失敗。');
  if(signal.aborted||geminiJob!==job||!matchingCache())throw new DOMException('Aborted','AbortError');
  for(const line of result.lines){if(line.coverage==='missing'&&geminiCache.lines[line.line-1].done)continue;geminiCache.lines[line.line-1]={...line,engine:result.engine||job.provider,model:result.model||job.model,done:line.coverage!=='missing'};}geminiCache.end=range.end;
@@ -111,14 +115,14 @@ async function analyzeWithGemini(options={}){
  await progressReady;
  if(geminiJob)return;
  const source=currentSource(),context=currentContext(),lang=$('pasteLanguage').value,count=source.split('\n').length;
- if(!isLocal){$('analysisMessage').textContent='請開啟本機預覽來使用 AI。';return;}
+ if(!isLocal&&!useCloudAI()){$('analysisMessage').textContent='請選擇 Gemini 或 OpenAI API，並填入自己的金鑰。';return;}
  if(!source.trim()){$('analysisMessage').textContent='請先貼上程式碼。';$('sourceInput').focus();return;}
  if(count>5000||source.length>500000){$('analysisMessage').textContent='最多可貼上 5,000 行、500,000 字元；完整內容仍保留在輸入區。';return;}
  if(context.length>4000){$('analysisMessage').textContent='補充說明最多 4,000 字元。';return;}
  const whole=options.resume===true||scopeIsWhole(),start=Number($('aiStart').value),end=Number($('aiEnd').value);
  if(!whole&&(!Number.isInteger(start)||!Number.isInteger(end)||start<1||end<start||end>count||end-start+1>120)){$('analysisMessage').textContent='請輸入有效行號，選定範圍每次最多 120 行。';return;}
  if(options.resume){$('analysisScope').value='whole';$('aiRangeControls').hidden=true;}
- progressSaving=true;ensureCache(source,context,lang);const provider=activeProvider(),size={gemini:120,ollama:12,chatgpt:60}[provider],model=selectedModels[provider]||undefined;const ranges=GeminiQueue.plan(geminiCache.lines,whole?{size}:{size,start,end,includeDone:true});
+ progressSaving=true;ensureCache(source,context,lang);const provider=activeProvider(),size=useCloudAI(provider)?60:{gemini:120,ollama:12,chatgpt:60,openai:60}[provider],model=selectedModels[provider]||undefined;const ranges=GeminiQueue.plan(geminiCache.lines,whole?{size}:{size,start,end,includeDone:true});
  if(!ranges.length){$('analysisMessage').textContent='整份程式的逐行解說已完成。';setGeminiBusy(false);paintProgress('已完成');return;}
  const job={source,context,lang,provider,model,whole,controller:new AbortController(),ranges};geminiJob=job;geminiRequest=job.controller;setGeminiBusy(true);paintProgress('準備 '+ranges.length+' 段');
  try{
@@ -156,7 +160,7 @@ function restoreProgress(value){
  const record=PixelProgress.validate(value);restoringHistory=true;cancelGemini();clearAnalysis();clearTimeout(viewSaveTimer);activeHistoryId=record.historyId||null;$('historyTitle').value=record.title||'';
  $('sourceInput').value=record.source;$('codeContext').value=record.context;$('pasteLanguage').value=record.language;$('language').value=record.language;language=record.language;sourceChanged();
  geminiCache=record.report?.engine==='local'?null:{source:record.source,context:record.context,language:record.language,total:record.total,end:record.end,lines:record.lines,report:record.report};
- $('analysisMode').value=isLocal?(record.report?.engine||'gemini'):'local';$('analysisScope').value=record.scope;updateRange();$('aiStart').value=String(record.range.start);$('aiEnd').value=String(record.range.end);
+ const savedEngine=record.report?.engine||'gemini';$('analysisMode').value=isLocal?(savedEngine==='openai'?'gemini':savedEngine):(hasCloudAI()?(['gemini','openai','local'].includes(savedEngine)?savedEngine:'gemini'):'local');$('analysisScope').value=record.scope;updateRange();$('aiStart').value=String(record.range.start);$('aiEnd').value=String(record.range.end);
  if(record.report?.engine==='local'){showLocalReport(PixelRules.scan(record.source,record.language),record.report.mechanism);analysis.sections=record.report.sections;selectLine(record.selected);renderAIOverview({...record.report,lines:record.lines});}else if(record.report)showGeminiReport(record.report,record.selected);else renderLanguage();
  restoringHistory=false;clearTimeout(viewSaveTimer);progressSaving=true;progressHasSaved=true;updateAnalysisMode();refreshGeminiStatus();paintProgress('已從瀏覽器還原');
  $('progressStorageStatus').textContent='已載入歷程：'+record.lines.filter(l=>l.done).length+' / '+record.total+' 行。';
@@ -244,5 +248,5 @@ window.addEventListener('focus',refreshGeminiStatus);
 $('loadSavedProgress').addEventListener('click',loadSavedProgress);$('clearSavedProgress').addEventListener('click',clearSavedProgress);$('exportProgress').addEventListener('click',exportProgress);$('importProgress').addEventListener('click',importProgress);
 $('code').addEventListener('click',scheduleViewSave);$('analysisScope').addEventListener('change',scheduleViewSave);$('goToLine').addEventListener('click',scheduleViewSave);
 updateAnalysisMode();updateRange();refreshGeminiStatus();
-$('analysisMessage').textContent=isLocal?'貼上整份程式後按一次開始，將自動分段解讀；不會在貼上時自動傳送程式。':'貼上程式後可用規則提供預設解說與影片搜尋；完整 AI 解讀請使用本機版。';
+$('analysisMessage').textContent=isLocal?'貼上整份程式後按一次開始，將自動分段解讀；不會在貼上時自動傳送程式。':(hasCloudAI()?'選擇 Gemini 或 OpenAI API，填入自己的金鑰並按「套用金鑰」，即可直接解讀整份程式。':'貼上程式後可用規則提供預設解說與影片搜尋；完整 AI 解讀請使用本機版。');
 progressReady=initializeProgress();

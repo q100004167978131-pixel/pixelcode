@@ -69,8 +69,8 @@ function escapeHTML(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 function highlight(s){return escapeHTML(s).replace(/\b(float|void|if|def|int|true|false|True|False|Vector2|Vector3|Vec2)\b/g,'<span class="token-keyword">$1</span>').replace(/\b(\d+(?:\.\d+)?f?)\b/g,'<span class="token-number">$1</span>');}
 function renderCode(){const sourceLines=analysis?analyzedSource.split('\n'):[];rows=analysis?analysis.lines.map((l,i)=>row(sourceLines[i],l.title,l.explanation,l.visual,l.focus)):makeRows();selected=Math.min(selected,rows.length-1);codePage=Math.floor(selected/CODE_PAGE_SIZE);renderCodePage();explain();}
 function renderCodePage(){const start=codePage*CODE_PAGE_SIZE,end=Math.min(start+CODE_PAGE_SIZE,rows.length);$('code').innerHTML=rows.slice(start,end).map((r,n)=>{const i=start+n;return `<button class="code-line ${i===selected?'selected':''}" data-line="${i}" aria-pressed="${i===selected}"><span class="line-number">${String(i+1).padStart(2,'0')}</span><span>${highlight(r.code)}</span></button>`;}).join('');$('codePager').hidden=rows.length<=CODE_PAGE_SIZE;$('pageInfo').textContent=`第 ${start+1}–${end} 行／共 ${rows.length.toLocaleString()} 行`;$('prevCodePage').disabled=codePage===0;$('nextCodePage').disabled=end>=rows.length;$('lineJump').max=String(rows.length);$('lineJump').value=String(selected+1);}
-function isAIEngine(engine){return ['gemini','ollama','chatgpt'].includes(engine);}
-function engineName(engine){return {gemini:'Gemini',ollama:'Ollama',chatgpt:'ChatGPT',local:'本機規則'}[engine]||'AI';}
+function isAIEngine(engine){return ['gemini','ollama','chatgpt','openai'].includes(engine);}
+function engineName(engine){return {gemini:'Gemini',ollama:'Ollama',chatgpt:'ChatGPT',openai:'OpenAI',local:'本機規則'}[engine]||'AI';}
 function updateLineContext(){
  const r=rows[selected];if(!r)return;const number=selected+1,l=analysis?.lines?.[selected],section=(analysis?.sections||[]).filter(s=>number>=s.start&&number<=s.end).sort((a,b)=>(a.end-a.start)-(b.end-b.start))[0];
  $('conceptTitle').textContent='第 '+number+' 行的邏輯 · '+r.title;
@@ -195,7 +195,7 @@ function showLocalReport(report,id){
  const evidence=$('detectionEvidence');evidence.replaceChildren();
  if(chosen){const heading=document.createElement('h3');heading.textContent='這次辨識的依據';evidence.append(heading);const list=document.createElement('ul'),more=document.createElement('button');more.className='button';let shown=0;function appendEvidence(){const end=Math.min(shown+100,chosen.evidence.length);for(const item of chosen.evidence.slice(shown,end)){const li=document.createElement('li');const button=document.createElement('button');button.className='text-button evidence-line';button.textContent='第 '+item.line+' 行：'+item.label;button.addEventListener('click',()=>{selectLine(item.line-1);$('code').querySelector('[data-line="'+(item.line-1)+'"]')?.scrollIntoView({block:'nearest',behavior:'smooth'});});li.append(button);list.append(li);}shown=end;more.hidden=shown>=chosen.evidence.length;more.textContent='顯示更多依據（'+shown+'／'+chosen.evidence.length+'）';}more.addEventListener('click',appendEvidence);evidence.append(list,more);appendEvidence();}
  renderVideoLinks(report.mechanisms.map(m=>m.id));if(typeof saveLocalHistory==='function')saveLocalHistory(result,report).catch(()=>{});
- if(!supported){const hosted=typeof isLocal!=='undefined'&&!isLocal;$('tryGemini').hidden=hosted;$('analysisMessage').textContent=hosted?'規則未匹配不代表程式有錯；完整 AI 解讀請使用本機版，或選擇預設範例。':'目前使用本機規則，未匹配不代表程式無法解讀。原碼仍保留，可按「切換 Gemini 解讀」。';}
+ if(!supported){const hosted=typeof isLocal!=='undefined'&&!isLocal&&!(typeof hasCloudAI==='function'&&hasCloudAI());$('tryGemini').hidden=hosted;$('analysisMessage').textContent=hosted?'規則未匹配不代表程式有錯；完整 AI 解讀請使用本機版，或選擇預設範例。':'目前使用本機規則，未匹配不代表程式無法解讀。原碼仍保留，可按「切換 Gemini 解讀」。';}
 }
 $('analyze').addEventListener('click',()=>{
  if(isAIEngine($('analysisMode')?.value)){analyzeWithGemini();return;}

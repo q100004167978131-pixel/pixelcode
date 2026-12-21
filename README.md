@@ -8,7 +8,13 @@
 
 「我的解讀歷程」可保存多份程式、解說、分類、行號、閱讀位置與進度。點選歷程或分類即可還原，不會重新呼叫 AI；可搜尋名稱與分類，並依語言篩選。可備份及還原單份進度。資料只保存在各訪客自己的瀏覽器及網站網址下，不上傳公開儲存庫；共用同一瀏覽器設定檔會共用紀錄，沒有跨裝置同步。
 
-Ollama、Gemini 和 ChatGPT 分析需要本機版的 Node 伺服器。GitHub Pages 僅託管此靜態前端，不包含 AI 後端、API 金鑰、登入憑證、本機模型或任何訪客原碼。若已安裝並啟動本機版本，可由網站入口開啟 http://127.0.0.1:4173/ 。本機與線上網址的瀏覽器紀錄各自獨立，需要時可使用進度備份移轉。
+線上版已接上獨立的雲端後端，可直接選擇 Gemini 或 OpenAI API，填入自己的 API 金鑰並按「套用金鑰」，再貼上整份程式開始解讀，不需啟動本機網站。每段最多 60 行，自動依序接續；錯誤、額度或速率限制時停止並保留已完成進度，重新開啟後可接續。每段都會把完整原碼及背景送給選擇的 AI 作上下文，長檔分段可能增加用量。
+
+金鑰只暫存在目前頁面的記憶體，重新整理或關閉後需重新填入，不寫入歷程、備份、公開原始碼或後端資料庫。解讀時以 HTTPS 經本站雲端後端轉送至選定的 AI；程式與解說仍只保存在訪客自己的瀏覽器。後端不記錄金鑰、原碼或模型回覆內容。
+
+取得金鑰：[Gemini AI Studio](https://aistudio.google.com/apikey)、[Gemini 官方教學](https://ai.google.dev/gemini-api/docs/api-key)、[OpenAI API 金鑰](https://platform.openai.com/api-keys)、[OpenAI 入門教學](https://developers.openai.com/api/docs/quickstart)。用量：[Gemini](https://aistudio.google.com/usage)、[OpenAI](https://platform.openai.com/usage)。Gemini 免費額度依專案、模型與地區；已開通帳務的金鑰可能收費。OpenAI API 計費與 ChatGPT 訂閱分開，API 需要自己的可用額度，皆非無限使用。
+
+Ollama 和 ChatGPT 帳號方案解讀仍需本機版。GitHub Pages 僅託管前端，不包含任何 API 金鑰、登入憑證、本機模型或訪客原碼。雲端 API 後端：https://pixelcode-byok-api.q100004167978131.chatgpt.site 。本機與線上網址的瀏覽器紀錄各自獨立，需要時可用進度備份移轉。
 
 視覺編輯器可修改目前瀏覽器的版面草稿，不會讓其他訪客看到這些修改，也不會自動變更公開網站。
 
